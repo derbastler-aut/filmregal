@@ -53,6 +53,10 @@
         <input id="suchfeld" type="search" placeholder="Titel, Schauspieler, Bemerkung"
                aria-label="Sammlung durchsuchen" autocomplete="off" autocorrect="off" spellcheck="false">
       </header>
+      <!-- erscheint nur, solange es ungeprüfte Filme gibt -->
+      <div id="pruefen" hidden>
+        <button id="knopf-ungeprueft" type="button" aria-pressed="false"></button>
+      </div>
       <!-- erscheint erst, wenn viele Änderungen nicht gesichert sind -->
       <div id="sicherungshinweis" hidden>
         <span id="sicherungshinweis-text"></span>

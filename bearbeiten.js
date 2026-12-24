@@ -125,8 +125,9 @@ function eintraegeDerArt(art) {
   return art === "genre" ? eintraege.sort((a, b) => a.name.localeCompare(b.name, "de")) : eintraege;
 }
 
-// Zeigt alle Genres zum Antippen. gewaehlt: Namen, die schon ausgewählt sind.
-function zeigeGenres(gewaehlt) {
+// Zeigt die Genres. gewaehlt: Namen, die schon ausgewählt sind.
+// Zugeklappt sieht man nur die gewählten, das spart Platz. Aufgeklappt sieht man alle zum Antippen.
+function zeigeGenres(gewaehlt, offen = false) {
   // Ein Genre von TMDB, das in der Liste fehlt, erscheint trotzdem und wird beim Speichern ergänzt
   const namen = eintraegeDerArt("genre").map(eintrag => eintrag.name);
   namen.push(...gewaehlt.filter(name => !hatGenre({ genres: namen }, name)));
@@ -136,18 +137,28 @@ function zeigeGenres(gewaehlt) {
     haken.type = "checkbox";
     haken.value = name;
     haken.checked = hatGenre({ genres: gewaehlt }, name);
+    haken.disabled = !offen;
+    marke.hidden = !offen && !haken.checked;
     marke.append(haken, element("span", "", name));
     return marke;
   });
   const neu = element("button", "textknopf", LISTEN_TEXTE.genre.neu);
   neu.type = "button";
+  neu.hidden = !offen;
   neu.addEventListener("click", async () => {
     const eintrag = await neuerListeneintrag("genre");
     if (!eintrag) return;
-    zeigeGenres([...gewaehlteGenres(), eintrag.name]);
+    zeigeGenres([...gewaehlteGenres(), eintrag.name], true);
     etwasGeaendert = true;
   });
-  document.getElementById("genre-auswahl").replaceChildren(...marken, neu);
+  const umschalter = element("button", "textknopf", offen ? "Fertig" : gewaehlt.length ? "Ändern" : "Genre wählen");
+  umschalter.type = "button";
+  umschalter.setAttribute("aria-expanded", offen);
+  umschalter.addEventListener("click", () => {
+    zeigeGenres(gewaehlteGenres(), !offen);
+    document.querySelector("#genre-auswahl [aria-expanded]").focus();
+  });
+  document.getElementById("genre-auswahl").replaceChildren(...marken, neu, umschalter);
 }
 
 function gewaehlteGenres() {

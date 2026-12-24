@@ -1,6 +1,6 @@
 // FILMREGAL – Ansichten
 // Abschnitte: 1 Hilfen  2 Sortieren  3 Suchen  4 Liste und Kacheln
-//             5 Buchstabenleiste  6 Seiten öffnen und schließen  7 Details
+//             5 Buchstabenleiste  6 Seiten öffnen und schließen  7 Details  8 Geprüft
 
 
 // ---------- 1 HILFEN ----------
@@ -111,10 +111,12 @@ function zeigeSammlung(filme, ansicht) {
     return;
   }
 
-  // Filme nach Anfangsbuchstaben in Gruppen aufteilen
+  // Filme nach Anfangsbuchstaben in Gruppen aufteilen.
+  // Beim Prüfen stehen Filme ohne Speicherort oder Kategorie in einer eigenen Gruppe ganz oben.
   const gruppen = new Map();
+  if (nurUngepruefte && filme.some(angabeFehlt)) gruppen.set("Angaben fehlen", []);
   for (const film of sortiert(filme)) {
-    const buchstabe = anfangsbuchstabe(film);
+    const buchstabe = nurUngepruefte && angabeFehlt(film) ? "Angaben fehlen" : anfangsbuchstabe(film);
     if (!gruppen.has(buchstabe)) gruppen.set(buchstabe, []);
     gruppen.get(buchstabe).push(film);
   }
@@ -214,6 +216,7 @@ function fuelleDetails(film) {
   offenerFilm = film;
   const inhalt = document.getElementById("details-inhalt");
   inhalt.replaceChildren(filmKopf(film), standort(film));
+  if (film.geprueft !== undefined) inhalt.append(gepruefthaken(film));
 
   abschnittDazu(inhalt, "Bemerkungen", film.bemerkungen);
   abschnittDazu(inhalt, "Beschreibung", film.beschreibung);
@@ -275,4 +278,53 @@ function abschnittDazu(inhalt, ueberschrift, text) {
   const abschnitt = element("section", "abschnitt");
   abschnitt.append(element("h3", "", ueberschrift), element("p", "", text));
   inhalt.append(abschnitt);
+}
+
+
+// ---------- 8 GEPRÜFT ----------
+
+// Importierte Filme haben geprueft: false, bis Thomas sie kontrolliert hat.
+// Selbst eingetragene Filme haben diese Angabe nicht, sie gelten als geprüft.
+let nurUngepruefte = false;   // zeigt die Sammlung gerade nur ungeprüfte Filme?
+
+function istUngeprueft(film) {
+  return film.geprueft === false;
+}
+
+function angabeFehlt(film) {
+  return !nameVon(film.ortId) || !nameVon(film.kategorieId);
+}
+
+// Der Knopf über der Sammlung. Sind alle Filme geprüft, verschwindet er.
+function zeigePruefknopf() {
+  const anzahl = filme.filter(istUngeprueft).length;
+  if (anzahl === 0) nurUngepruefte = false;
+  const knopf = document.getElementById("knopf-ungeprueft");
+  knopf.textContent = `Nur ungeprüfte (${anzahl})`;
+  knopf.setAttribute("aria-pressed", nurUngepruefte);
+  document.getElementById("pruefen").hidden = anzahl === 0;
+}
+
+// Das Häkchen beim einzelnen Film. Es wird sofort gespeichert.
+function gepruefthaken(film) {
+  const zeile = element("label", "geprueft");
+  const haken = element("input");
+  haken.type = "checkbox";
+  haken.checked = film.geprueft;
+  haken.addEventListener("change", async () => {
+    haken.disabled = true;     // verhindert doppeltes Tippen, während gespeichert wird
+    try {
+      const gespeichert = await speichereFilm({ ...film, geprueft: haken.checked });
+      zaehleAenderung();
+      aktualisiere();
+      if (offenerFilm === film) fuelleDetails(gespeichert);
+    } catch (fehler) {
+      console.error(fehler);
+      haken.checked = film.geprueft;
+      haken.disabled = false;
+      hinweis("Speichern hat nicht geklappt, bitte versuche es noch einmal.");
+    }
+  });
+  zeile.append(haken, "Geprüft");
+  return zeile;
 }

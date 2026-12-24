@@ -125,6 +125,13 @@ h1 { font-size: 24px; }
 #sicherungshinweis button { min-height: 44px; font-weight: 600; color: var(--akzent); }
 
 
+/* Auswahl "Nur ungeprüfte" */
+#pruefen { padding: 8px 16px; border-bottom: 1px solid var(--linie); }
+
+#knopf-ungeprueft { min-height: 44px; padding: 0 16px; border-radius: 22px; background: var(--flaeche); }
+#knopf-ungeprueft[aria-pressed="true"] { color: #1d1608; background: var(--akzent); }
+
+
 /* ---------- 4 LISTE ---------- */
 
 /* Bereich unter der Kopfzeile: Filme, Buchstabenleiste und Plus-Knopf */
@@ -318,6 +325,10 @@ h1 { font-size: 24px; }
 .standort svg { width: 28px; height: 28px; color: var(--akzent); }
 
 .standort strong { display: block; font-size: 20px; }
+
+/* Häkchen "Geprüft" beim einzelnen Film */
+.geprueft { display: flex; align-items: center; gap: 12px; min-height: 44px; margin-top: 12px; padding: 0 16px; cursor: pointer; }
+.geprueft input { width: 24px; height: 24px; margin: 0 2px; accent-color: var(--akzent); }
 
 .abschnitt { margin-top: 24px; }
 
