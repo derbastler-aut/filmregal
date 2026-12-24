@@ -1,0 +1,189 @@
+<!DOCTYPE html>
+<!--
+  FILMREGAL – Grundgerüst der Seite
+  Hier steht nur, WELCHE Bereiche es gibt.
+  Das Aussehen steht in aussehen.css, das Verhalten in den .js-Dateien.
+-->
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#17181c">
+  <title>Filmregal</title>
+
+  <!-- Damit Filmregal auf dem Home-Bildschirm wie eine App aussieht und startet -->
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="Filmregal">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black">
+  <link rel="apple-touch-icon" href="symbole/symbol-180.png">
+  <link rel="icon" href="symbole/symbol-192.png">
+  <link rel="manifest" href="manifest.webmanifest">
+
+  <link rel="stylesheet" href="aussehen.css">
+</head>
+<body>
+
+  <!-- Symbole, die an mehreren Stellen verwendet werden -->
+  <svg hidden>
+    <symbol id="symbol-kacheln" viewBox="0 0 24 24"><path d="M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z"/></symbol>
+    <symbol id="symbol-liste" viewBox="0 0 24 24"><path d="M4 5h3v3H4zM9 5h11v3H9zM4 10.5h3v3H4zM9 10.5h11v3H9zM4 16h3v3H4zM9 16h11v3H9z"/></symbol>
+    <symbol id="symbol-ort" viewBox="0 0 24 24"><path d="M12 2a7 7 0 0 0-7 7c0 5 7 13 7 13s7-8 7-13a7 7 0 0 0-7-7zm0 9.5a2.5 2.5 0 1 1 0-5 2.5 2.5 0 0 1 0 5z"/></symbol>
+    <symbol id="symbol-zurueck" viewBox="0 0 24 24"><path d="M15.5 4 17 5.5 10.5 12 17 18.5 15.5 20l-8-8z"/></symbol>
+    <symbol id="symbol-abspielen" viewBox="0 0 24 24"><path d="M7 4v16l13-8z"/></symbol>
+    <symbol id="symbol-plus" viewBox="0 0 24 24"><path d="M10.8 4h2.4v6.8H20v2.4h-6.8V20h-2.4v-6.8H4v-2.4h6.8z"/></symbol>
+    <symbol id="symbol-regler" viewBox="0 0 24 24"><path d="M3 6h9.2a3 3 0 0 1 5.6 0H21v2h-3.2a3 3 0 0 1-5.6 0H3zM3 16h3.2a3 3 0 0 1 5.6 0H21v2h-9.2a3 3 0 0 1-5.6 0H3z"/></symbol>
+    <symbol id="symbol-stift" viewBox="0 0 24 24"><path d="M4 16.5V20h3.5L18 9.5 14.5 6zM20.7 6.8a1 1 0 0 0 0-1.4l-2.1-2.1a1 1 0 0 0-1.4 0l-1.6 1.6 3.5 3.5z"/></symbol>
+    <symbol id="symbol-korb" viewBox="0 0 24 24"><path d="M9 3h6l1 2h4v2H4V5h4zM6 9h12l-1 12H7z"/></symbol>
+  </svg>
+
+  <div id="app">
+
+    <!-- ANSICHT 1: die Sammlung -->
+    <main id="sammlung">
+      <header class="kopf">
+        <div class="kopf-zeile">
+          <h1>Filmregal</h1>
+          <span id="anzahl"></span>
+          <button id="knopf-listen" class="rund" type="button" aria-label="Sicherung, Speicherorte und Kategorien">
+            <svg aria-hidden="true"><use href="#symbol-regler"/></svg>
+          </button>
+          <button id="knopf-ansicht" class="rund" type="button"></button>
+        </div>
+        <input id="suchfeld" type="search" placeholder="Titel, Schauspieler, Bemerkung"
+               aria-label="Sammlung durchsuchen" autocomplete="off" autocorrect="off" spellcheck="false">
+      </header>
+      <!-- erscheint erst, wenn viele Änderungen nicht gesichert sind -->
+      <div id="sicherungshinweis" hidden>
+        <span id="sicherungshinweis-text"></span>
+        <button id="knopf-sichern" type="button">Jetzt sichern</button>
+      </div>
+      <div id="regal">
+        <div id="filme"></div>
+        <nav id="buchstaben" aria-label="Zu Buchstabe springen"></nav>
+        <button id="knopf-neu" type="button" aria-label="Neuen Film eintragen">
+          <svg aria-hidden="true"><use href="#symbol-plus"/></svg>
+        </button>
+      </div>
+    </main>
+
+    <!-- ANSICHT 2: ein einzelner Film -->
+    <section id="details" hidden>
+      <header class="kopf kopf-zeile">
+        <button id="knopf-zurueck" class="zurueck" type="button">
+          <svg aria-hidden="true"><use href="#symbol-zurueck"/></svg>Sammlung
+        </button>
+        <button id="knopf-bearbeiten" class="kopf-knopf" type="button">Bearbeiten</button>
+      </header>
+      <div id="details-inhalt" class="seite"></div>
+    </section>
+
+    <!-- ANSICHT 3: Sicherung, Speicherorte und Kategorien -->
+    <section id="listen" hidden>
+      <header class="kopf kopf-zeile">
+        <button id="listen-zurueck" class="zurueck" type="button">
+          <svg aria-hidden="true"><use href="#symbol-zurueck"/></svg>Sammlung
+        </button>
+      </header>
+      <div id="listen-inhalt" class="seite"></div>
+    </section>
+
+    <!-- ANSICHT 4: Film eintragen oder bearbeiten -->
+    <form id="formular" hidden novalidate autocomplete="off">
+      <header class="kopf kopf-zeile">
+        <button id="knopf-abbrechen" class="kopf-knopf" type="button">Abbrechen</button>
+        <h2 id="formular-titel"></h2>
+        <button id="knopf-speichern" class="kopf-knopf" type="submit"><strong>Speichern</strong></button>
+      </header>
+      <div id="formular-inhalt" class="seite">
+
+        <label class="feld">Titel
+          <input name="titel" type="text">
+          <span class="fehler" id="fehler-titel" role="alert"></span>
+        </label>
+        <label class="feld">Speicherort
+          <select name="ort"></select>
+          <span class="fehler" id="fehler-ort" role="alert"></span>
+        </label>
+        <label class="feld">Kategorie
+          <select name="kategorie"></select>
+        </label>
+        <label class="feld">Bemerkungen
+          <textarea name="bemerkungen" rows="2" placeholder="z. B. ORF 1 HD, 2023"></textarea>
+        </label>
+
+        <div class="fotos">
+          <div class="foto" id="foto-vorne">
+            <label>
+              <img alt="Vorderseite" hidden>
+              <span class="foto-leer">Foto der Vorderseite</span>
+              <input type="file" accept="image/*">
+            </label>
+            <button class="textknopf" type="button" hidden>Entfernen</button>
+          </div>
+          <div class="foto" id="foto-hinten">
+            <label>
+              <img alt="Rückseite" hidden>
+              <span class="foto-leer">Foto der Rückseite</span>
+              <input type="file" accept="image/*">
+            </label>
+            <button class="textknopf" type="button" hidden>Entfernen</button>
+          </div>
+        </div>
+
+        <label class="feld">Jahr
+          <input name="jahr" type="text" inputmode="numeric" maxlength="4">
+          <span class="fehler" id="fehler-jahr" role="alert"></span>
+        </label>
+        <label class="feld">Genre
+          <input name="genres" type="text" placeholder="mit Komma trennen">
+        </label>
+        <label class="feld">Schauspieler
+          <textarea name="schauspieler" rows="2" placeholder="mit Komma trennen"></textarea>
+        </label>
+        <label class="feld">Beschreibung
+          <textarea name="beschreibung" rows="6"></textarea>
+        </label>
+      </div>
+    </form>
+
+    <!-- Kurze Meldung am unteren Rand -->
+    <div id="meldung" role="status" hidden></div>
+
+  </div>
+
+  <!-- Rückfrage, z. B. vor dem Löschen -->
+  <dialog id="rueckfrage" aria-labelledby="rueckfrage-text">
+    <form method="dialog">
+      <p id="rueckfrage-text"></p>
+      <input id="rueckfrage-eingabe" type="text" autocomplete="off" aria-labelledby="rueckfrage-text">
+      <div class="rueckfrage-knoepfe">
+        <button id="rueckfrage-ja" class="hauptknopf" value="ja"></button>
+        <button id="rueckfrage-nein" value="nein"></button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- Ausschnitt für das Cover-Foto wählen -->
+  <dialog id="ausschnitt" aria-labelledby="ausschnitt-text">
+    <form method="dialog">
+      <p id="ausschnitt-text">Foto zurechtschieben</p>
+      <div id="ausschnitt-rahmen"><img alt="" draggable="false"></div>
+      <label class="feld">Zoom
+        <input id="ausschnitt-zoom" type="range" min="1" max="4" step="0.01">
+      </label>
+      <div class="rueckfrage-knoepfe">
+        <button class="hauptknopf" value="ja">Übernehmen</button>
+        <button value="nein">Abbrechen</button>
+      </div>
+    </form>
+  </dialog>
+
+  <script src="version.js"></script>
+  <script src="speicher.js"></script>
+  <script src="ansichten.js"></script>
+  <script src="bearbeiten.js"></script>
+  <script src="sicherung.js"></script>
+  <script src="start.js"></script>
+</body>
+</html>

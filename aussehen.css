@@ -1,0 +1,532 @@
+/* FILMREGAL – Aussehen
+   Abschnitte: 1 Farben  2 Grundlagen  3 Kopfzeile  4 Liste  5 Kacheln
+               6 Cover  7 Buchstabenleiste  8 Details
+               9 Formular  10 Listen verwalten  11 Rückfrage und Meldung */
+
+
+/* ---------- 1 FARBEN (hier zentral ändern) ---------- */
+
+:root {
+  --hintergrund: #17181c;
+  --flaeche: #23252b;
+  --linie: #303239;
+  --schrift: #f3f1ec;
+  --schrift-leise: #a9abb3;
+  --akzent: #f0b24a;      /* Speicherort und Knöpfe */
+  --warnung: #ff8a70;     /* fehlende Angaben */
+}
+
+
+/* ---------- 2 GRUNDLAGEN ---------- */
+
+* { box-sizing: border-box; margin: 0; }
+
+[hidden] { display: none !important; }
+
+html, body { height: 100%; }
+
+body {
+  background: #0c0d0f;
+  color: var(--schrift);
+  font-family: -apple-system, "Segoe UI", sans-serif;
+  font-size: 16px;
+  line-height: 1.35;
+}
+
+/* Am PC bleibt die App so schmal wie ein Handy, am iPhone füllt sie alles aus. */
+#app {
+  position: relative;
+  height: 100%;
+  max-width: 430px;
+  margin: 0 auto;
+  overflow: hidden;
+  background: var(--hintergrund);
+}
+
+#sammlung, #details, #listen, #formular {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  background: var(--hintergrund);
+  isolation: isolate;
+}
+
+/* Der scrollbare Teil unter der Kopfzeile */
+.seite {
+  flex: 1;
+  overflow-y: auto;
+  padding: 20px 16px calc(env(safe-area-inset-bottom) + 32px);
+}
+
+button {
+  font: inherit;
+  color: inherit;
+  background: none;
+  border: 0;
+  padding: 0;
+  text-align: left;
+  cursor: pointer;
+}
+
+:focus-visible { outline: 2px solid var(--akzent); outline-offset: -2px; }
+
+svg { width: 22px; height: 22px; fill: currentColor; flex: none; }
+
+
+/* ---------- 3 KOPFZEILE ---------- */
+
+.kopf {
+  padding: calc(env(safe-area-inset-top) + 12px) 16px 12px;
+  border-bottom: 1px solid var(--linie);
+}
+
+.kopf-zeile { display: flex; align-items: center; gap: 10px; }
+
+h1 { font-size: 24px; }
+
+#anzahl { color: var(--schrift-leise); font-size: 14px; margin-right: auto; padding-top: 6px; }
+
+.rund {
+  width: 44px;
+  height: 44px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: var(--flaeche);
+  color: var(--akzent);
+}
+
+#suchfeld {
+  width: 100%;
+  margin-top: 10px;
+  padding: 10px 14px;
+  font: inherit;           /* mindestens 16px, sonst zoomt das iPhone hinein */
+  color: var(--schrift);
+  background: var(--flaeche);
+  border: 0;
+  border-radius: 12px;
+  color-scheme: dark;
+}
+
+#suchfeld::placeholder { color: var(--schrift-leise); }
+
+/* Hinweis auf ungesicherte Änderungen */
+#sicherungshinweis {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 0 16px;
+  font-size: 14px;
+  background: var(--flaeche);
+}
+
+#sicherungshinweis button { min-height: 44px; font-weight: 600; color: var(--akzent); }
+
+
+/* ---------- 4 LISTE ---------- */
+
+/* Bereich unter der Kopfzeile: Filme, Buchstabenleiste und Plus-Knopf */
+#regal { position: relative; flex: 1; }
+
+#filme {
+  position: absolute;
+  inset: 0;
+  overflow-y: auto;
+  padding-bottom: calc(env(safe-area-inset-bottom) + 100px);   /* Platz für den Plus-Knopf */
+  scrollbar-width: none;   /* rechts sitzt schon die Buchstabenleiste */
+}
+
+.buchstabe {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  padding: 4px 16px;
+  font-size: 14px;
+  color: var(--schrift-leise);
+  background: var(--hintergrund);
+}
+
+.zeile {
+  display: flex;
+  gap: 14px;
+  width: 100%;
+  padding: 8px 34px 8px 16px;
+}
+
+.zeile .cover { width: 56px; }
+
+.zeile-text {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 3px;
+}
+
+/* Lange Titel dürfen zwei Zeilen haben, der Rest genau eine. */
+.zeile-titel {
+  font-weight: 600;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+}
+
+.zeile-info, .zeile-ort {
+  font-size: 14px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.zeile-info, .kategorie { color: var(--schrift-leise); }
+
+.ort { color: var(--akzent); }
+
+.fehlt { color: var(--warnung); }
+
+.keine-treffer { padding: 48px 32px; text-align: center; color: var(--schrift-leise); }
+
+
+/* ---------- 5 KACHELN ---------- */
+
+.kacheln {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 16px 10px;
+  padding: 6px 34px 16px 16px;
+}
+
+.kachel { display: block; align-self: start; }
+
+.kachel-titel {
+  margin-top: 5px;
+  font-size: 12px;
+  text-align: center;
+  overflow-wrap: anywhere;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+}
+
+
+/* ---------- 6 COVER ---------- */
+
+.cover {
+  display: block;
+  width: 100%;
+  aspect-ratio: 2 / 3;
+  flex: none;
+  object-fit: cover;
+  border-radius: 5px;
+  background: var(--flaeche);
+}
+
+/* Ersatzbild mit Titel, wenn es kein Cover gibt */
+.cover-ersatz {
+  display: grid;
+  place-items: center;
+  padding: 6px;
+  font-size: 11px;
+  line-height: 1.2;
+  text-align: center;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  color: var(--schrift-leise);
+  border: 1px solid var(--linie);
+}
+
+.zeile .cover-ersatz { font-size: 9px; padding: 3px; }
+
+
+/* ---------- 7 BUCHSTABENLEISTE ---------- */
+
+#buchstaben {
+  position: absolute;
+  right: 0;
+  top: 12px;
+  bottom: calc(env(safe-area-inset-bottom) + 12px);
+  width: 28px;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  touch-action: none;      /* Ziehen mit dem Finger springt, statt zu scrollen */
+  user-select: none;
+  -webkit-user-select: none;
+  cursor: pointer;
+}
+
+#buchstaben span {
+  flex: 1;
+  display: grid;
+  place-items: center;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--akzent);
+}
+
+#buchstaben .leer { color: #5c5e66; }
+
+
+/* ---------- 8 DETAILS ---------- */
+
+.zurueck {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  margin-left: -6px;
+  padding-right: 12px;
+  color: var(--akzent);
+}
+
+.film-kopf { display: flex; gap: 16px; }
+
+.film-kopf .cover { width: 132px; }
+
+.film-kopf h2 { font-size: 22px; line-height: 1.2; overflow-wrap: anywhere; }
+
+.film-kopf p { margin-top: 6px; font-size: 14px; color: var(--schrift-leise); }
+
+.trailer {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 44px;
+  margin-top: 12px;
+  padding: 0 16px 0 12px;
+  border-radius: 22px;
+  background: var(--flaeche);
+  color: var(--schrift);
+  text-decoration: none;
+}
+
+/* Speicherort und Kategorie: die wichtigste Information, deshalb groß und ganz oben */
+.standort {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-top: 20px;
+  padding: 14px 16px;
+  border-radius: 14px;
+  background: var(--flaeche);
+}
+
+.standort svg { width: 28px; height: 28px; color: var(--akzent); }
+
+.standort strong { display: block; font-size: 20px; }
+
+.abschnitt { margin-top: 24px; }
+
+.abschnitt h3 { margin-bottom: 4px; font-size: 14px; font-weight: 600; color: var(--schrift-leise); }
+
+.abschnitt p { white-space: pre-line; overflow-wrap: anywhere; }
+
+.rueckseite { display: block; width: 100%; min-height: 120px; border-radius: 8px; }
+
+.loeschen {
+  display: block;
+  min-height: 44px;
+  margin: 32px auto 0;
+  padding: 0 16px;
+  color: var(--warnung);
+}
+
+
+/* ---------- 9 FORMULAR ---------- */
+
+.kopf-knopf { min-height: 44px; color: var(--akzent); }
+.kopf-knopf:last-child { margin-left: auto; }
+.kopf-knopf:disabled { opacity: 0.5; }
+
+#formular-titel { flex: 1; font-size: 17px; text-align: center; }
+
+.feld { display: block; margin-bottom: 18px; font-size: 14px; color: var(--schrift-leise); }
+
+.feld input, .feld select, .feld textarea, #rueckfrage-eingabe {
+  display: block;
+  width: 100%;
+  min-height: 44px;
+  margin-top: 4px;
+  padding: 10px 12px;
+  font: inherit;
+  font-size: 16px;
+  color: var(--schrift);
+  background: var(--flaeche);
+  border: 1px solid transparent;
+  border-radius: 10px;
+  color-scheme: dark;
+}
+
+.feld textarea { resize: vertical; }
+
+.feld ::placeholder { color: var(--schrift-leise); opacity: 0.8; }
+
+.feld [aria-invalid="true"] { border-color: var(--warnung); }
+
+.fehler { display: block; margin-top: 4px; color: var(--warnung); }
+.fehler:empty { display: none; }
+
+.fotos { display: flex; gap: 16px; margin-bottom: 18px; }
+
+.foto { width: 120px; }
+
+.foto label {
+  position: relative;
+  display: grid;
+  place-items: center;
+  aspect-ratio: 2 / 3;
+  overflow: hidden;
+  border: 1px dashed #5c5e66;
+  border-radius: 8px;
+  cursor: pointer;
+}
+
+.foto label:focus-within { outline: 2px solid var(--akzent); }
+
+.foto img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+
+.foto-leer { padding: 8px; font-size: 14px; text-align: center; color: var(--akzent); }
+
+/* Das eigentliche Auswahlfeld ist unsichtbar, man tippt auf den ganzen Rahmen */
+.foto input { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
+
+.textknopf { min-height: 44px; color: var(--akzent); }
+
+.foto .textknopf { width: 100%; text-align: center; font-size: 14px; }
+
+/* Der Plus-Knopf in der Sammlung */
+#knopf-neu {
+  position: absolute;
+  right: 40px;
+  bottom: calc(env(safe-area-inset-bottom) + 20px);
+  z-index: 2;
+  width: 58px;
+  height: 58px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: var(--akzent);
+  color: #1d1608;
+  box-shadow: 0 4px 16px rgb(0 0 0 / 0.5);
+}
+
+#knopf-neu svg { width: 28px; height: 28px; }
+
+
+/* ---------- 10 LISTEN VERWALTEN ---------- */
+
+.listen-abschnitt { margin-bottom: 32px; }
+
+.listen-abschnitt h3 { margin-bottom: 6px; font-size: 20px; }
+
+.listen-zeile {
+  display: flex;
+  align-items: center;
+  min-height: 58px;
+  border-bottom: 1px solid var(--linie);
+}
+
+.listen-text { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+
+.listen-text strong { display: block; font-weight: 600; }
+
+.listen-text span { font-size: 14px; color: var(--schrift-leise); }
+
+.listen-hinweis { margin-bottom: 14px; font-size: 14px; color: var(--schrift-leise); }
+
+.breiter-knopf {
+  display: block;
+  width: 100%;
+  min-height: 48px;
+  font-weight: 600;
+  text-align: center;
+  color: #1d1608;
+  background: var(--akzent);
+  border-radius: 12px;
+}
+
+.breiter-knopf + .textknopf { width: 100%; margin-top: 6px; text-align: center; }
+
+.symbolknopf { width: 44px; height: 44px; display: grid; place-items: center; color: var(--schrift-leise); }
+
+
+/* ---------- 11 RÜCKFRAGE UND MELDUNG ---------- */
+
+#rueckfrage, #ausschnitt {
+  width: min(340px, calc(100% - 40px));
+  margin: auto;
+  padding: 22px;
+  color: var(--schrift);
+  background: var(--flaeche);
+  border: 0;
+  border-radius: 18px;
+}
+
+#rueckfrage::backdrop, #ausschnitt::backdrop { background: rgb(0 0 0 / 0.65); }
+
+/* Rahmen im Cover-Format, das Foto liegt dahinter und lässt sich verschieben */
+#ausschnitt-rahmen {
+  position: relative;
+  width: 240px;
+  height: 360px;
+  margin: 14px auto;
+  overflow: hidden;
+  border-radius: 8px;
+  outline: 2px solid var(--akzent);
+  touch-action: none;
+  cursor: grab;
+}
+
+#ausschnitt-rahmen img {
+  position: absolute;
+  top: 0;
+  left: 0;
+  max-width: none;
+  transform-origin: 0 0;
+  user-select: none;
+  -webkit-user-select: none;
+  pointer-events: none;
+}
+
+#ausschnitt .feld { margin: 0; }
+
+#ausschnitt-zoom { padding: 0; accent-color: var(--akzent); background: none; }
+
+#rueckfrage-text, #ausschnitt-text { font-size: 17px; overflow-wrap: anywhere; }
+
+#rueckfrage-eingabe { margin-top: 14px; background: var(--hintergrund); }
+
+.rueckfrage-knoepfe { display: flex; flex-direction: row-reverse; gap: 10px; margin-top: 20px; }
+
+.rueckfrage-knoepfe button {
+  flex: 1;
+  min-height: 46px;
+  padding: 4px 8px;
+  text-align: center;
+  border-radius: 12px;
+  background: var(--linie);
+}
+
+.rueckfrage-knoepfe .hauptknopf { font-weight: 600; color: #1d1608; background: var(--akzent); }
+
+#meldung {
+  position: absolute;
+  left: 16px;
+  right: 16px;
+  bottom: calc(env(safe-area-inset-bottom) + 20px);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  min-height: 52px;
+  padding: 4px 16px;
+  color: #17181c;
+  background: var(--schrift);
+  border-radius: 14px;
+}
+
+#meldung button { min-height: 44px; font-weight: 600; text-decoration: underline; }
