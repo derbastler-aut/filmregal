@@ -86,9 +86,17 @@ formular.addEventListener("submit", ereignis => {
   ereignis.preventDefault();
   speichereFormular();
 });
-formular.addEventListener("input", () => { etwasGeaendert = true; });
+// Das Suchfeld der Filmdatenbank zählt nicht als Änderung am Film
+formular.addEventListener("input", ereignis => { if (ereignis.target !== datenbankFeld) etwasGeaendert = true; });
 formular.ort.addEventListener("change", () => auswahlGeaendert("ort"));
 formular.kategorie.addEventListener("change", () => auswahlGeaendert("kategorie"));
+
+document.getElementById("datenbank-knopf").addEventListener("click", sucheInDatenbank);
+datenbankFeld.addEventListener("keydown", ereignis => {
+  if (ereignis.key !== "Enter") return;
+  ereignis.preventDefault();      // sonst würde Enter das Formular speichern
+  sucheInDatenbank();
+});
 
 for (const seite of ["vorne", "hinten"]) {
   const platz = document.getElementById("foto-" + seite);

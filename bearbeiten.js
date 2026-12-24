@@ -1,6 +1,6 @@
 // FILMREGAL – Bearbeiten
 // Abschnitte: 1 Rückfragen und Meldungen  2 Formular öffnen und schließen
-//             3 Fotos  4 Speichern  5 Löschen  6 Speicherorte und Kategorien
+//             3 Fotos  4 Speichern  5 Löschen  6 Speicherorte, Kategorien und Genres
 
 
 // ---------- 1 RÜCKFRAGEN UND MELDUNGEN ----------
@@ -58,11 +58,13 @@ function melde(text, knopfText, beiKlick) {
 const formular = document.getElementById("formular");
 let filmInArbeit = null;    // null = neuer Film
 let neueFotos = {};         // siehe speichereFilm: Bild, null oder nicht angegeben
+let ausDatenbank = {};      // Angaben von TMDB ohne eigenes Feld: Originaltitel, Trailer, Nummer
 let etwasGeaendert = false;
 
 function oeffneFormular(film = null) {
   filmInArbeit = film;
   neueFotos = {};
+  ausDatenbank = {};
   etwasGeaendert = false;
   formular.reset();
   zeigeFehler("titel", "");
@@ -74,17 +76,18 @@ function oeffneFormular(film = null) {
     formular.titel.value = film.titel;
     formular.bemerkungen.value = film.bemerkungen;
     formular.jahr.value = film.jahr;
-    formular.genres.value = film.genres.join(", ");
     formular.schauspieler.value = film.schauspieler.join(", ");
     formular.beschreibung.value = film.beschreibung;
   }
   fuelleAuswahl("ort", film?.ortId);
   fuelleAuswahl("kategorie", film?.kategorieId);
+  zeigeGenres(film?.genres ?? []);
   for (const seite of ["vorne", "hinten"]) zeigeGespeichertesFoto(seite);
 
+  bereiteSucheVor(film);
   oeffneEbene("formular");
   document.getElementById("formular-inhalt").scrollTop = 0;
-  if (!film) formular.titel.focus();
+  if (!film) (tmdbSchluessel() ? datenbankFeld : formular.titel).focus();
 }
 
 async function brichFormularAb() {
@@ -101,7 +104,7 @@ function fuelleAuswahl(art, gewaehlt) {
   auswahl.replaceChildren(
     new Option("Bitte wählen", ""),
     ...listen.filter(eintrag => eintrag.art === art).map(eintrag => new Option(eintrag.name, eintrag.id)),
-    new Option(art === "ort" ? "+ Neuer Speicherort" : "+ Neue Kategorie", "neu"));
+    new Option(LISTEN_TEXTE[art].neu, "neu"));
   auswahl.value = gewaehlt ?? "";
   auswahl.dataset.vorher = auswahl.value;
 }
@@ -114,6 +117,41 @@ async function auswahlGeaendert(art) {
     fuelleAuswahl(art, eintrag ? eintrag.id : vorher);
   }
   auswahl.dataset.vorher = auswahl.value;
+}
+
+// Alle Einträge einer Art. Genres stehen nach dem Alphabet, der Rest in der Reihenfolge des Anlegens.
+function eintraegeDerArt(art) {
+  const eintraege = listen.filter(eintrag => eintrag.art === art);
+  return art === "genre" ? eintraege.sort((a, b) => a.name.localeCompare(b.name, "de")) : eintraege;
+}
+
+// Zeigt alle Genres zum Antippen. gewaehlt: Namen, die schon ausgewählt sind.
+function zeigeGenres(gewaehlt) {
+  // Ein Genre von TMDB, das in der Liste fehlt, erscheint trotzdem und wird beim Speichern ergänzt
+  const namen = eintraegeDerArt("genre").map(eintrag => eintrag.name);
+  namen.push(...gewaehlt.filter(name => !hatGenre({ genres: namen }, name)));
+  const marken = namen.map(name => {
+    const marke = element("label", "marke");
+    const haken = element("input");
+    haken.type = "checkbox";
+    haken.value = name;
+    haken.checked = hatGenre({ genres: gewaehlt }, name);
+    marke.append(haken, element("span", "", name));
+    return marke;
+  });
+  const neu = element("button", "textknopf", LISTEN_TEXTE.genre.neu);
+  neu.type = "button";
+  neu.addEventListener("click", async () => {
+    const eintrag = await neuerListeneintrag("genre");
+    if (!eintrag) return;
+    zeigeGenres([...gewaehlteGenres(), eintrag.name]);
+    etwasGeaendert = true;
+  });
+  document.getElementById("genre-auswahl").replaceChildren(...marken, neu);
+}
+
+function gewaehlteGenres() {
+  return [...document.querySelectorAll("#genre-auswahl input:checked")].map(haken => haken.value);
 }
 
 // Fehlertext direkt unter dem Feld. Leerer Text entfernt ihn wieder.
@@ -202,10 +240,13 @@ function waehleAusschnitt(bild) {
     anzeige.style.transform = `translate(${x}px, ${y}px) scale(${groesse})`;
   }
 
-  regler.value = 1;
+  regler.value = 0;
   regler.oninput = () => {
+    // Regler ganz links = 0, ganz rechts = 1. Am Anfang zoomt er sehr fein, zum Ende hin gröber:
+    // ein Viertel = 1,07-fach, Hälfte = 1,3-fach, ganz rechts = 3-fach
+    const zoom = 3 ** (Number(regler.value) ** 2);
     // Die Mitte des Rahmens bleibt beim Zoomen an ihrem Platz
-    const neu = grundgroesse * Number(regler.value);
+    const neu = grundgroesse * zoom;
     x = breite / 2 - (breite / 2 - x) * neu / groesse;
     y = hoehe / 2 - (hoehe / 2 - y) * neu / groesse;
     groesse = neu;
@@ -251,7 +292,7 @@ async function schneideZu(bild, bereich) {
 
 // ---------- 4 SPEICHERN ----------
 
-// Macht aus "Komödie, Krimi" eine Liste ohne Leerzeichen und leere Teile
+// Macht aus "Bud Spencer, Terence Hill" eine Liste ohne Leerzeichen und leere Teile
 function alsListe(text) {
   return text.split(",").map(teil => teil.trim()).filter(Boolean);
 }
@@ -293,12 +334,13 @@ async function speichereFormular() {
   const film = {
     originaltitel: "", trailer: "",               // nur bei neuen Filmen leer
     ...(filmInArbeit ?? { id: neueNummer() }),    // sonst bleiben alle übrigen Angaben erhalten
+    ...ausDatenbank,
     titel,
     ortId: Number(formular.ort.value),
     kategorieId: formular.kategorie.value ? Number(formular.kategorie.value) : null,
     bemerkungen: formular.bemerkungen.value.trim(),
     jahr: formular.jahr.value.trim(),
-    genres: alsListe(formular.genres.value),
+    genres: gewaehlteGenres(),
     schauspieler: alsListe(formular.schauspieler.value),
     beschreibung: formular.beschreibung.value.trim(),
   };
@@ -308,6 +350,7 @@ async function speichereFormular() {
   try {
     await fotoInArbeit;
     const gespeichert = await speichereFilm(film, neueFotos);
+    for (const eintrag of fehlendeGenres([film], listen)) await speichereListeneintrag(eintrag);
     zaehleAenderung();
     schliesseEbene();
     aktualisiere();
@@ -347,9 +390,13 @@ async function loescheMitRueckfrage(film) {
 }
 
 
-// ---------- 6 SPEICHERORTE UND KATEGORIEN ----------
+// ---------- 6 SPEICHERORTE, KATEGORIEN UND GENRES ----------
 
-const LISTEN_TITEL = { ort: "Speicherorte", kategorie: "Kategorien" };
+const LISTEN_TEXTE = {
+  ort:       { titel: "Speicherorte", neu: "+ Neuer Speicherort", frage: "Name des neuen Speicherorts" },
+  kategorie: { titel: "Kategorien",   neu: "+ Neue Kategorie",    frage: "Name der neuen Kategorie" },
+  genre:     { titel: "Genres",       neu: "+ Neues Genre",       frage: "Name des neuen Genres" },
+};
 
 function gleicherName(art, name) {
   return listen.find(eintrag => eintrag.art === art && vereinfacht(eintrag.name) === vereinfacht(name));
@@ -357,7 +404,7 @@ function gleicherName(art, name) {
 
 // Fragt nach einem Namen und legt den Eintrag an. Ergebnis: der Eintrag oder null.
 async function neuerListeneintrag(art) {
-  const name = await frage({ text: art === "ort" ? "Name des neuen Speicherorts" : "Name der neuen Kategorie", ja: "Anlegen", eingabe: "" });
+  const name = await frage({ text: LISTEN_TEXTE[art].frage, ja: "Anlegen", eingabe: "" });
   if (!name) return null;
   const vorhanden = gleicherName(art, name);
   if (vorhanden) return vorhanden;
@@ -375,14 +422,15 @@ async function benenneUm(eintrag) {
     await hinweis(`„${vorhanden.name}“ gibt es schon.`);
     return;
   }
-  await speichereListeneintrag({ ...eintrag, name });
+  if (eintrag.art === "genre") await benenneGenreUm(eintrag, name);
+  else await speichereListeneintrag({ ...eintrag, name });
   zaehleAenderung();
   zeigeListen();
   aktualisiere();
 }
 
 async function entferneListeneintrag(eintrag) {
-  const anzahl = anzahlVerwendet(eintrag.id);
+  const anzahl = anzahlVerwendet(eintrag);
   if (anzahl > 0) {
     await hinweis(`„${eintrag.name}“ wird noch von ${anzahl === 1 ? "einem Film" : anzahl + " Filmen"} verwendet und kann deshalb nicht gelöscht werden.`);
     return;
@@ -393,24 +441,24 @@ async function entferneListeneintrag(eintrag) {
   zeigeListen();
 }
 
-// Baut die Seite hinter dem Regler-Symbol auf: Sicherung, Speicherorte, Kategorien
+// Baut die Seite hinter dem Regler-Symbol auf: Sicherung, Filmdatenbank, Speicherorte, Kategorien, Genres
 function zeigeListen() {
   const inhalt = document.getElementById("listen-inhalt");
-  inhalt.replaceChildren(sicherungsAbschnitt());
+  inhalt.replaceChildren(sicherungsAbschnitt(), datenbankAbschnitt());
 
-  for (const art of ["ort", "kategorie"]) {
+  for (const art of ["ort", "kategorie", "genre"]) {
     const abschnitt = element("section", "listen-abschnitt");
-    abschnitt.append(element("h3", "", LISTEN_TITEL[art]));
-    for (const eintrag of listen.filter(e => e.art === art)) {
+    abschnitt.append(element("h3", "", LISTEN_TEXTE[art].titel));
+    for (const eintrag of eintraegeDerArt(art)) {
       const zeile = element("div", "listen-zeile");
       const text = element("div", "listen-text");
-      text.append(element("strong", "", eintrag.name), element("span", "", anzahlText(anzahlVerwendet(eintrag.id))));
+      text.append(element("strong", "", eintrag.name), element("span", "", anzahlText(anzahlVerwendet(eintrag))));
       zeile.append(text,
         symbolKnopf("stift", eintrag.name + " umbenennen", () => benenneUm(eintrag)),
         symbolKnopf("korb", eintrag.name + " löschen", () => entferneListeneintrag(eintrag)));
       abschnitt.append(zeile);
     }
-    const neu = element("button", "textknopf", art === "ort" ? "+ Neuer Speicherort" : "+ Neue Kategorie");
+    const neu = element("button", "textknopf", LISTEN_TEXTE[art].neu);
     neu.addEventListener("click", async () => { if (await neuerListeneintrag(art)) zeigeListen(); });
     abschnitt.append(neu);
     inhalt.append(abschnitt);

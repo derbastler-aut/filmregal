@@ -9,7 +9,7 @@ const ABLAGE = "filmregal-app-" + APP_VERSION;
 
 const DATEIEN = [
   "./", "index.html", "aussehen.css", "version.js",
-  "speicher.js", "ansichten.js", "bearbeiten.js", "sicherung.js", "start.js",
+  "speicher.js", "ansichten.js", "bearbeiten.js", "filmdatenbank.js", "sicherung.js", "start.js",
   "manifest.webmanifest", "symbole/symbol-180.png", "symbole/symbol-192.png", "symbole/symbol-512.png",
 ];
 

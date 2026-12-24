@@ -2,20 +2,23 @@
 // Liest und speichert alles in der eingebauten Datenbank des Browsers (IndexedDB).
 // Die Daten bleiben auf diesem Gerät und werden nirgendwohin geschickt.
 // Abschnitte: 1 Daten im Arbeitsspeicher  2 Datenbank öffnen  3 Filme
-//             4 Bilder  5 Speicherorte und Kategorien
+//             4 Bilder  5 Speicherorte, Kategorien und Genres
 
 
 // ---------- 1 DATEN IM ARBEITSSPEICHER ----------
 
 // Beim Start wird alles einmal geladen. Die Bilder folgen erst, wenn man sie braucht.
 let filme = [];
-let listen = [];   // Speicherorte und Kategorien: { id, art: "ort" oder "kategorie", name }
+let listen = [];   // Speicherorte, Kategorien, Genres: { id, art: "ort", "kategorie" oder "genre", name }
 
 const STANDARD_LISTEN = {
   ort: ["Regal 1. Stock", "Regal Wohnzimmer", "Buffalo Archiv", "Seagate Archiv",
         "Seagate Aufnahmen Archiv", "iTunes gekauft", "Amazon gekauft"],
   kategorie: ["Blu-ray gekauft", "DVD gekauft", "DVD gerippt", "Digital gekauft",
               "TV Aufnahme HD", "TV Aufnahme SD", "AVI-Datei"],
+  genre: ["Abenteuer", "Action", "Animation", "Dokumentation", "Drama", "Familie", "Fantasy",
+          "Historie", "Horror", "Komödie", "Krieg", "Krimi", "Musik", "Mystery", "Romantik",
+          "Science-Fiction", "Thriller", "Western"],
 };
 
 
@@ -57,6 +60,7 @@ async function starteSpeicher() {
   ]);
 
   if (listen.length === 0) await legeStandardListenAn();
+  for (const eintrag of fehlendeGenres(filme, listen)) await speichereListeneintrag(eintrag);
 
   // Bittet das Gerät, die Daten nicht von sich aus zu löschen, wenn der Speicher knapp wird
   navigator.storage?.persist?.();
@@ -159,7 +163,7 @@ function vergissBild(schluessel) {
 }
 
 
-// ---------- 5 SPEICHERORTE UND KATEGORIEN ----------
+// ---------- 5 SPEICHERORTE, KATEGORIEN UND GENRES ----------
 
 async function legeStandardListenAn() {
   let nummer = 1;
@@ -168,13 +172,48 @@ async function legeStandardListenAn() {
   }
 }
 
-// Filme merken sich nur die Nummer. Deshalb wirkt Umbenennen sofort überall.
+// Findet heraus, welche Genres in der Liste noch fehlen. Gibt es noch gar keine
+// (erster Start oder alte Sicherung), sind das die Standard-Genres.
+// Dazu kommt jedes Genre, das ein Film hat, das aber nicht in der Liste steht.
+function fehlendeGenres(alleFilme, alleListen) {
+  const vorhandene = alleListen.filter(eintrag => eintrag.art === "genre").map(eintrag => eintrag.name);
+  const namen = [...(vorhandene.length ? [] : STANDARD_LISTEN.genre), ...alleFilme.flatMap(film => film.genres)];
+  const bekannt = new Set(vorhandene.map(vereinfacht));
+  const fehlende = [];
+  for (const name of namen) {
+    if (bekannt.has(vereinfacht(name))) continue;
+    bekannt.add(vereinfacht(name));
+    fehlende.push({ id: neueNummer() + fehlende.length, art: "genre", name });
+  }
+  return fehlende;
+}
+
+// Bei Speicherort und Kategorie merken sich Filme nur die Nummer. Umbenennen wirkt daher sofort überall.
 function nameVon(id) {
   return listen.find(eintrag => eintrag.id === id)?.name ?? "";
 }
 
-function anzahlVerwendet(id) {
-  return filme.filter(film => film.ortId === id || film.kategorieId === id).length;
+// Bei Genres merken sich Filme den Namen selbst
+function hatGenre(film, name) {
+  return film.genres.some(genre => vereinfacht(genre) === vereinfacht(name));
+}
+
+function anzahlVerwendet({ id, art, name }) {
+  return filme.filter(film => art === "genre" ? hatGenre(film, name) : film.ortId === id || film.kategorieId === id).length;
+}
+
+// Ändert den Namen in der Liste und in allen Filmen, in EINEM Vorgang
+async function benenneGenreUm(eintrag, neuerName) {
+  const geaendert = filme.filter(film => hatGenre(film, eintrag.name)).map(film => ({
+    ...film,
+    genres: film.genres.map(genre => vereinfacht(genre) === vereinfacht(eintrag.name) ? neuerName : genre),
+  }));
+  const vorgang = datenbank.transaction(["filme", "listen"], "readwrite");
+  vorgang.objectStore("listen").put({ ...eintrag, name: neuerName });
+  for (const film of geaendert) vorgang.objectStore("filme").put(film);
+  await abgeschlossen(vorgang);
+  listen = listen.map(anderer => anderer.id === eintrag.id ? { ...eintrag, name: neuerName } : anderer);
+  filme = filme.map(film => geaendert.find(neu => neu.id === film.id) ?? film);
 }
 
 async function speichereListeneintrag(eintrag) {

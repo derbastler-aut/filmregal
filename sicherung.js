@@ -30,7 +30,7 @@ function zeigeSicherungshinweis() {
 
 // ---------- 2 SICHERUNG ERSTELLEN ----------
 
-const DATEI_VERSION = 1;   // erhöhen, falls sich der Aufbau der Datei einmal ändert
+const DATEI_VERSION = 2;   // erhöhen, falls sich der Aufbau der Datei ändert. 2 = mit Genre-Liste
 
 // Verwandelt ein Bild in Text, damit es in die Datei passt
 function alsText(bild) {
@@ -108,7 +108,7 @@ async function leseSicherung(datei) {
   const stimmt =
     !Number.isNaN(Date.parse(inhalt.erstellt)) &&
     Array.isArray(inhalt.listen) && inhalt.listen.length > 0 &&
-    inhalt.listen.every(e => Number.isFinite(e?.id) && istText(e.name) && ["ort", "kategorie"].includes(e.art)) &&
+    inhalt.listen.every(e => Number.isFinite(e?.id) && istText(e.name) && ["ort", "kategorie", "genre"].includes(e.art)) &&
     Array.isArray(inhalt.filme) &&
     inhalt.filme.every(f => Number.isFinite(f?.id) && istTextliste(f.genres) && istTextliste(f.schauspieler) &&
       [f.titel, f.originaltitel, f.jahr, f.beschreibung, f.bemerkungen, f.trailer].every(istText)) &&
@@ -143,7 +143,9 @@ async function stelleWiederHer(datei) {
     for (const [schluessel, bildtext] of Object.entries(inhalt.bilder)) {
       bilder.push([schluessel, await (await fetch(bildtext)).blob()]);
     }
-    await ersetzeAlles(inhalt.filme, inhalt.listen, bilder);
+    // Ältere Sicherungen haben noch keine Genre-Liste, die wird hier ergänzt
+    const neueListen = [...inhalt.listen, ...fehlendeGenres(inhalt.filme, inhalt.listen)];
+    await ersetzeAlles(inhalt.filme, neueListen, bilder);
   } catch (fehler) {
     console.error(fehler);
     await hinweis("Das Einspielen hat nicht geklappt. Deine Sammlung wurde nicht verändert.");

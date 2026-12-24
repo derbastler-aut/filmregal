@@ -97,6 +97,18 @@
       </header>
       <div id="formular-inhalt" class="seite">
 
+        <!-- Suche bei TMDB, siehe filmdatenbank.js -->
+        <div id="datenbank">
+          <div id="datenbank-zeile">
+            <label class="feld">In Filmdatenbank suchen
+              <input id="datenbank-feld" type="search" enterkeyhint="search" placeholder="Film oder Serie">
+            </label>
+            <button id="datenbank-knopf" type="button">Suchen</button>
+          </div>
+          <p id="datenbank-hinweis" class="listen-hinweis" role="status"></p>
+          <div id="datenbank-treffer"></div>
+        </div>
+
         <label class="feld">Titel
           <input name="titel" type="text">
           <span class="fehler" id="fehler-titel" role="alert"></span>
@@ -135,9 +147,10 @@
           <input name="jahr" type="text" inputmode="numeric" maxlength="4">
           <span class="fehler" id="fehler-jahr" role="alert"></span>
         </label>
-        <label class="feld">Genre
-          <input name="genres" type="text" placeholder="mit Komma trennen">
-        </label>
+        <fieldset class="genre-feld">
+          <legend>Genre</legend>
+          <div id="genre-auswahl"></div>
+        </fieldset>
         <label class="feld">Schauspieler
           <textarea name="schauspieler" rows="2" placeholder="mit Komma trennen"></textarea>
         </label>
@@ -170,7 +183,7 @@
       <p id="ausschnitt-text">Foto zurechtschieben</p>
       <div id="ausschnitt-rahmen"><img alt="" draggable="false"></div>
       <label class="feld">Zoom
-        <input id="ausschnitt-zoom" type="range" min="1" max="4" step="0.01">
+        <input id="ausschnitt-zoom" type="range" min="0" max="1" step="0.002">
       </label>
       <div class="rueckfrage-knoepfe">
         <button class="hauptknopf" value="ja">Übernehmen</button>
@@ -183,6 +196,7 @@
   <script src="speicher.js"></script>
   <script src="ansichten.js"></script>
   <script src="bearbeiten.js"></script>
+  <script src="filmdatenbank.js"></script>
   <script src="sicherung.js"></script>
   <script src="start.js"></script>
 </body>
