@@ -55,8 +55,9 @@ function baueExcelListe() {
     excelText(auchHier(film, alle)),
   ]));
 
-  // \uFEFF am Anfang sagt Excel, dass Umlaute vorkommen. \r\n ist der Zeilenwechsel von Windows.
-  const inhalt = "\uFEFF" + [excelZeile(EXCEL_SPALTEN), ...zeilen].join("\r\n") + "\r\n";
+  // \uFEFF am Anfang sagt Excel, dass Umlaute vorkommen. \n ist der Zeilenwechsel.
+  // Nicht \r\n wie bei Windows: Beim Mailversand kommt noch ein \r dazu, und Excel zeigt dann Leerzeilen.
+  const inhalt = "\uFEFF" + [excelZeile(EXCEL_SPALTEN), ...zeilen].join("\n") + "\n";
   const tag = new Date().toLocaleDateString("sv");   // ergibt z. B. 2026-12-25
   return new File([inhalt], `Filmregal-Liste-${tag}.csv`, { type: "text/csv" });
 }
