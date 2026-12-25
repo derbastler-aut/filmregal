@@ -2,14 +2,14 @@
 // Liest und speichert alles in der eingebauten Datenbank des Browsers (IndexedDB).
 // Die Daten bleiben auf diesem Gerät und werden nirgendwohin geschickt.
 // Abschnitte: 1 Daten im Arbeitsspeicher  2 Datenbank öffnen  3 Filme
-//             4 Bilder  5 Speicherorte, Kategorien und Genres
+//             4 Bilder  5 Speicherorte, Kategorien und Genres  6 Merklisten
 
 
 // ---------- 1 DATEN IM ARBEITSSPEICHER ----------
 
 // Beim Start wird alles einmal geladen. Die Bilder folgen erst, wenn man sie braucht.
 let filme = [];
-let listen = [];   // Speicherorte, Kategorien, Genres: { id, art: "ort", "kategorie" oder "genre", name }
+let listen = [];   // Alle Listeneinträge: { id, art: "ort", "kategorie", "genre" oder "merkliste", name }
 
 const STANDARD_LISTEN = {
   ort: ["Regal 1. Stock", "Regal Wohnzimmer", "Buffalo Archiv", "Seagate Archiv",
@@ -19,6 +19,7 @@ const STANDARD_LISTEN = {
   genre: ["Abenteuer", "Action", "Animation", "Dokumentation", "Drama", "Familie", "Fantasy",
           "Historie", "Horror", "Komödie", "Krieg", "Krimi", "Musik", "Mystery", "Romantik",
           "Science-Fiction", "Thriller", "Western"],
+  merkliste: ["Filmabend", "Nachsehen"],
 };
 
 
@@ -61,6 +62,7 @@ async function starteSpeicher() {
 
   if (listen.length === 0) await legeStandardListenAn();
   for (const eintrag of fehlendeGenres(filme, listen)) await speichereListeneintrag(eintrag);
+  await legeMerklistenEinmalAn();
 
   // Bittet das Gerät, die Daten nicht von sich aus zu löschen, wenn der Speicher knapp wird
   navigator.storage?.persist?.();
@@ -199,7 +201,9 @@ function hatGenre(film, name) {
 }
 
 function anzahlVerwendet({ id, art, name }) {
-  return filme.filter(film => art === "genre" ? hatGenre(film, name) : film.ortId === id || film.kategorieId === id).length;
+  if (art === "genre") return filme.filter(film => hatGenre(film, name)).length;
+  if (art === "merkliste") return filme.filter(film => istGemerkt(film, id)).length;
+  return filme.filter(film => film.ortId === id || film.kategorieId === id).length;
 }
 
 // Ändert den Namen in der Liste und in allen Filmen, in EINEM Vorgang
@@ -230,4 +234,39 @@ async function loescheListeneintrag(id) {
   vorgang.objectStore("listen").delete(id);
   await abgeschlossen(vorgang);
   listen = listen.filter(eintrag => eintrag.id !== id);
+}
+
+
+// ---------- 6 MERKLISTEN ----------
+
+// Ein Film merkt sich in "merklisten" die Nummern seiner Merklisten, z. B. [1798217000001].
+// Die Angabe entsteht erst beim ersten Merken. Fehlt sie, steht der Film auf keiner Liste.
+function istGemerkt(film, id) {
+  return (film.merklisten ?? []).includes(id);
+}
+
+// Die Merklisten für den Anfang. Gibt es schon welche, ist das Ergebnis leer.
+function startMerklisten(alleListen) {
+  if (alleListen.some(eintrag => eintrag.art === "merkliste")) return [];
+  const freieNummer = Math.max(neueNummer(), ...alleListen.map(eintrag => eintrag.id)) + 1;
+  return STANDARD_LISTEN.merkliste.map((name, stelle) => ({ id: freieNummer + stelle, art: "merkliste", name }));
+}
+
+// Legt sie nur ein einziges Mal an. Sonst kämen gelöschte Merklisten beim nächsten Start zurück.
+async function legeMerklistenEinmalAn() {
+  if (localStorage.getItem("filmregal-merklisten") === "angelegt") return;
+  for (const eintrag of startMerklisten(listen)) await speichereListeneintrag(eintrag);
+  localStorage.setItem("filmregal-merklisten", "angelegt");
+}
+
+// Löscht die Merkliste und nimmt alle Filme herunter, in EINEM Vorgang. Die Filme selbst bleiben.
+async function loescheMerkliste({ id }) {
+  const geaendert = filme.filter(film => istGemerkt(film, id))
+    .map(film => ({ ...film, merklisten: film.merklisten.filter(nummer => nummer !== id) }));
+  const vorgang = datenbank.transaction(["filme", "listen"], "readwrite");
+  vorgang.objectStore("listen").delete(id);
+  for (const film of geaendert) vorgang.objectStore("filme").put(film);
+  await abgeschlossen(vorgang);
+  listen = listen.filter(eintrag => eintrag.id !== id);
+  filme = filme.map(film => geaendert.find(neu => neu.id === film.id) ?? film);
 }

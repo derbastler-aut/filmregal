@@ -30,7 +30,8 @@ function zeigeSicherungshinweis() {
 
 // ---------- 2 SICHERUNG ERSTELLEN ----------
 
-const DATEI_VERSION = 2;   // erhöhen, falls sich der Aufbau der Datei ändert. 2 = mit Genre-Liste
+// Erhöhen, falls sich der Aufbau der Datei ändert. 2 = mit Genre-Liste, 3 = mit Merklisten
+const DATEI_VERSION = 3;
 
 // Verwandelt ein Bild in Text, damit es in die Datei passt
 function alsText(bild) {
@@ -105,13 +106,15 @@ async function leseSicherung(datei) {
 
   const istText = wert => typeof wert === "string";
   const istTextliste = wert => Array.isArray(wert) && wert.every(istText);
+  const istNummernliste = wert => Array.isArray(wert) && wert.every(Number.isFinite);
   const stimmt =
     !Number.isNaN(Date.parse(inhalt.erstellt)) &&
     Array.isArray(inhalt.listen) && inhalt.listen.length > 0 &&
-    inhalt.listen.every(e => Number.isFinite(e?.id) && istText(e.name) && ["ort", "kategorie", "genre"].includes(e.art)) &&
+    inhalt.listen.every(e => Number.isFinite(e?.id) && istText(e.name) && ["ort", "kategorie", "genre", "merkliste"].includes(e.art)) &&
     Array.isArray(inhalt.filme) &&
     inhalt.filme.every(f => Number.isFinite(f?.id) && istTextliste(f.genres) && istTextliste(f.schauspieler) &&
-      [f.titel, f.originaltitel, f.jahr, f.beschreibung, f.bemerkungen, f.trailer].every(istText)) &&
+      [f.titel, f.originaltitel, f.jahr, f.beschreibung, f.bemerkungen, f.trailer].every(istText) &&
+      (f.merklisten === undefined || istNummernliste(f.merklisten))) &&
     typeof inhalt.bilder === "object" && inhalt.bilder !== null &&
     Object.values(inhalt.bilder).every(b => istText(b) && b.startsWith("data:image/")) &&
     inhalt.filme.every(f => (!f.fotoVorne || inhalt.bilder[f.id + "-vorne"]) && (!f.fotoHinten || inhalt.bilder[f.id + "-hinten"]));
@@ -145,6 +148,8 @@ async function stelleWiederHer(datei) {
     }
     // Ältere Sicherungen haben noch keine Genre-Liste, die wird hier ergänzt
     const neueListen = [...inhalt.listen, ...fehlendeGenres(inhalt.filme, inhalt.listen)];
+    // Merklisten gibt es erst ab Datei-Version 3. Fehlen sie in einer neueren, hat Thomas sie gelöscht.
+    if (inhalt.version < 3) neueListen.push(...startMerklisten(neueListen));
     await ersetzeAlles(inhalt.filme, neueListen, bilder);
   } catch (fehler) {
     console.error(fehler);

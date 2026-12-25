@@ -125,11 +125,21 @@ h1 { font-size: 24px; }
 #sicherungshinweis button { min-height: 44px; font-weight: 600; color: var(--akzent); }
 
 
-/* Auswahl "Nur ungeprüfte" */
-#pruefen { padding: 8px 16px; border-bottom: 1px solid var(--linie); }
+/* Auswahl "Nur ungeprüfte" und Merklisten. Passen nicht alle nebeneinander, schiebt man sie seitlich. */
+#auswahl {
+  display: flex;
+  gap: 8px;
+  padding: 8px 16px;
+  overflow-x: auto;
+  scrollbar-width: none;
+  border-bottom: 1px solid var(--linie);
+}
 
-#knopf-ungeprueft { min-height: 44px; padding: 0 16px; border-radius: 22px; background: var(--flaeche); }
-#knopf-ungeprueft[aria-pressed="true"] { color: #1d1608; background: var(--akzent); }
+/* Knopf, der an oder aus ist, auch in der Zeile "Merken" beim Film */
+.wahlknopf { flex: none; max-width: 100%; min-height: 44px; padding: 0 14px; border-radius: 22px; background: var(--flaeche); }
+.wahlknopf[aria-pressed="true"] { color: #1d1608; background: var(--akzent); }
+
+.merkknoepfe { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
 
 
 /* ---------- 4 LISTE ---------- */

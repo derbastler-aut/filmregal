@@ -1,6 +1,7 @@
 // FILMREGAL – Ansichten
 // Abschnitte: 1 Hilfen  2 Sortieren  3 Suchen  4 Liste und Kacheln
 //             5 Buchstabenleiste  6 Seiten öffnen und schließen  7 Details  8 Geprüft
+//             9 Merklisten  10 Knöpfe über der Sammlung
 
 
 // ---------- 1 HILFEN ----------
@@ -216,6 +217,7 @@ function fuelleDetails(film) {
   offenerFilm = film;
   const inhalt = document.getElementById("details-inhalt");
   inhalt.replaceChildren(filmKopf(film), standort(film));
+  if (eintraegeDerArt("merkliste").length) inhalt.append(merkzeile(film));
   if (film.geprueft !== undefined) inhalt.append(gepruefthaken(film));
 
   abschnittDazu(inhalt, "Bemerkungen", film.bemerkungen);
@@ -295,36 +297,102 @@ function angabeFehlt(film) {
   return !nameVon(film.ortId) || !nameVon(film.kategorieId);
 }
 
-// Der Knopf über der Sammlung. Sind alle Filme geprüft, verschwindet er.
-function zeigePruefknopf() {
-  const anzahl = filme.filter(istUngeprueft).length;
-  if (anzahl === 0) nurUngepruefte = false;
-  const knopf = document.getElementById("knopf-ungeprueft");
-  knopf.textContent = `Nur ungeprüfte (${anzahl})`;
-  knopf.setAttribute("aria-pressed", nurUngepruefte);
-  document.getElementById("pruefen").hidden = anzahl === 0;
-}
-
 // Das Häkchen beim einzelnen Film. Es wird sofort gespeichert.
 function gepruefthaken(film) {
   const zeile = element("label", "geprueft");
   const haken = element("input");
   haken.type = "checkbox";
   haken.checked = film.geprueft;
-  haken.addEventListener("change", async () => {
-    haken.disabled = true;     // verhindert doppeltes Tippen, während gespeichert wird
-    try {
-      const gespeichert = await speichereFilm({ ...film, geprueft: haken.checked });
-      zaehleAenderung();
-      aktualisiere();
-      if (offenerFilm === film) fuelleDetails(gespeichert);
-    } catch (fehler) {
-      console.error(fehler);
-      haken.checked = film.geprueft;
-      haken.disabled = false;
-      hinweis("Speichern hat nicht geklappt, bitte versuche es noch einmal.");
-    }
-  });
+  haken.addEventListener("change", () => speichereSofort(film, { geprueft: haken.checked },
+    haken.checked ? "Als geprüft gespeichert" : "Wieder als ungeprüft gespeichert"));
   zeile.append(haken, "Geprüft");
   return zeile;
+}
+
+// Speichert eine einzelne Änderung aus der Detailansicht und meldet es kurz.
+// aenderung: nur die neuen Angaben, z. B. { geprueft: true }
+async function speichereSofort(film, aenderung, meldung) {
+  const seite = document.getElementById("details");
+  seite.inert = true;     // verhindert weiteres Tippen, während gespeichert wird
+  try {
+    const gespeichert = await speichereFilm({ ...film, ...aenderung });
+    zaehleAenderung();
+    aktualisiere();
+    if (offenerFilm === film) fuelleDetails(gespeichert);
+    melde(meldung);
+  } catch (fehler) {
+    console.error(fehler);
+    if (offenerFilm === film) fuelleDetails(film);     // zeigt wieder den alten Stand
+    hinweis("Speichern hat nicht geklappt, bitte versuche es noch einmal.");
+  } finally {
+    seite.inert = false;
+  }
+}
+
+
+// ---------- 9 MERKLISTEN ----------
+
+let offeneMerkliste = null;   // Nummer der Merkliste, die die Sammlung gerade zeigt, sonst null
+
+// Die Zeile "Merken" beim einzelnen Film: antippen = drauf, nochmals antippen = weg
+function merkzeile(film) {
+  const abschnitt = element("section", "abschnitt");
+  const knoepfe = element("div", "merkknoepfe");
+  for (const { id, name } of eintraegeDerArt("merkliste")) {
+    const gemerkt = istGemerkt(film, id);
+    knoepfe.append(wahlknopf(name, gemerkt, () => {
+      const bisher = film.merklisten ?? [];
+      const merklisten = gemerkt ? bisher.filter(nummer => nummer !== id) : [...bisher, id];
+      speichereSofort(film, { merklisten }, gemerkt ? `Von „${name}“ entfernt` : `Auf „${name}“ gemerkt`);
+    }));
+  }
+  abschnitt.append(element("h3", "", "Merken"), knoepfe);
+  return abschnitt;
+}
+
+// Ein Knopf, der an oder aus ist. Ist er an, leuchtet er orange.
+function wahlknopf(text, an, beiKlick) {
+  const knopf = element("button", "wahlknopf", text);
+  knopf.type = "button";
+  knopf.setAttribute("aria-pressed", an);
+  knopf.addEventListener("click", beiKlick);
+  return knopf;
+}
+
+
+// ---------- 10 KNÖPFE ÜBER DER SAMMLUNG ----------
+
+// "Nur ungeprüfte" und die Merklisten, jeweils mit Anzahl. Leere erscheinen nicht.
+// Es ist immer höchstens ein Knopf an.
+function zeigeAuswahlknoepfe() {
+  const ungeprueft = filme.filter(istUngeprueft).length;
+  const merklisten = eintraegeDerArt("merkliste")
+    .map(eintrag => ({ ...eintrag, anzahl: anzahlVerwendet(eintrag) })).filter(eintrag => eintrag.anzahl > 0);
+
+  // Ist die gezeigte Auswahl inzwischen leer, erscheint wieder die ganze Sammlung
+  if (ungeprueft === 0) nurUngepruefte = false;
+  if (!merklisten.some(eintrag => eintrag.id === offeneMerkliste)) offeneMerkliste = null;
+
+  const knoepfe = merklisten.map(({ id, name, anzahl }) =>
+    wahlknopf(`${name} (${anzahl})`, offeneMerkliste === id, () => waehleAus(false, offeneMerkliste === id ? null : id)));
+  if (ungeprueft > 0) {
+    knoepfe.unshift(wahlknopf(`Nur ungeprüfte (${ungeprueft})`, nurUngepruefte, () => waehleAus(!nurUngepruefte, null)));
+  }
+  const bereich = document.getElementById("auswahl");
+  bereich.replaceChildren(...knoepfe);
+  bereich.hidden = knoepfe.length === 0;
+}
+
+function waehleAus(ungepruefte, merkliste) {
+  nurUngepruefte = ungepruefte;
+  offeneMerkliste = merkliste;
+  aktualisiere();
+  document.getElementById("filme").scrollTop = 0;
+}
+
+// Die Filme, die zur gewählten Auswahl gehören. Ohne Auswahl sind das alle.
+function ausgewaehlteFilme() {
+  if (nurUngepruefte) return filme.filter(istUngeprueft);
+  if (offeneMerkliste !== null) return filme.filter(film => istGemerkt(film, offeneMerkliste));
+  return filme;
 }

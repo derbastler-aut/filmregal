@@ -53,10 +53,8 @@
         <input id="suchfeld" type="search" placeholder="Titel, Schauspieler, Bemerkung"
                aria-label="Sammlung durchsuchen" autocomplete="off" autocorrect="off" spellcheck="false">
       </header>
-      <!-- erscheint nur, solange es ungeprüfte Filme gibt -->
-      <div id="pruefen" hidden>
-        <button id="knopf-ungeprueft" type="button" aria-pressed="false"></button>
-      </div>
+      <!-- Knöpfe "Nur ungeprüfte" und Merklisten, siehe ansichten.js Abschnitt 10 -->
+      <div id="auswahl" hidden></div>
       <!-- erscheint erst, wenn viele Änderungen nicht gesichert sind -->
       <div id="sicherungshinweis" hidden>
         <span id="sicherungshinweis-text"></span>
@@ -202,6 +200,7 @@
   <script src="bearbeiten.js"></script>
   <script src="filmdatenbank.js"></script>
   <script src="sicherung.js"></script>
+  <script src="excelliste.js"></script>
   <script src="start.js"></script>
 </body>
 </html>

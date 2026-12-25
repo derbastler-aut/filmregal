@@ -17,8 +17,8 @@ const filmBereich = document.getElementById("filme");
 // Baut die Sammlung neu auf. Man bleibt dabei an der Stelle, an der man war.
 function aktualisiere() {
   const stelle = filmBereich.scrollTop;
-  zeigePruefknopf();
-  const auswahl = nurUngepruefte ? filme.filter(istUngeprueft) : filme;
+  zeigeAuswahlknoepfe();
+  const auswahl = ausgewaehlteFilme();
   const treffer = gesucht(auswahl, suchfeld.value);
   zeigeSammlung(treffer, ansicht);
   zeigeBuchstaben(treffer);
@@ -27,7 +27,7 @@ function aktualisiere() {
   const suchtGerade = suchfeld.value.trim() !== "";
   buchstaben.hidden = suchtGerade;
   document.getElementById("anzahl").textContent =
-    suchtGerade || nurUngepruefte ? treffer.length + " von " + filme.length : anzahlText(filme.length);
+    suchtGerade || auswahl !== filme ?treffer.length + " von " + filme.length : anzahlText(filme.length);
 
   // Der Knopf zeigt immer die Ansicht, zu der er wechselt
   const andere = ansicht === "liste" ? "kacheln" : "liste";
@@ -46,12 +46,6 @@ knopfAnsicht.addEventListener("click", () => {
 });
 
 suchfeld.addEventListener("input", () => {
-  aktualisiere();
-  filmBereich.scrollTop = 0;
-});
-
-document.getElementById("knopf-ungeprueft").addEventListener("click", () => {
-  nurUngepruefte = !nurUngepruefte;
   aktualisiere();
   filmBereich.scrollTop = 0;
 });

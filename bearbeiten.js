@@ -60,12 +60,14 @@ let filmInArbeit = null;    // null = neuer Film
 let neueFotos = {};         // siehe speichereFilm: Bild, null oder nicht angegeben
 let ausDatenbank = {};      // Angaben von TMDB ohne eigenes Feld: Originaltitel, Trailer, Nummer
 let etwasGeaendert = false;
+let kategorieSelbstGewaehlt = false;   // dann macht die App keinen Vorschlag mehr
 
 function oeffneFormular(film = null) {
   filmInArbeit = film;
   neueFotos = {};
   ausDatenbank = {};
   etwasGeaendert = false;
+  kategorieSelbstGewaehlt = false;
   formular.reset();
   zeigeFehler("titel", "");
   zeigeFehler("ort", "");
@@ -111,12 +113,30 @@ function fuelleAuswahl(art, gewaehlt) {
 
 async function auswahlGeaendert(art) {
   const auswahl = formular[art];
+  const vorher = auswahl.dataset.vorher;
   if (auswahl.value === "neu") {
-    const vorher = auswahl.dataset.vorher;
     const eintrag = await neuerListeneintrag(art);
     fuelleAuswahl(art, eintrag ? eintrag.id : vorher);
   }
   auswahl.dataset.vorher = auswahl.value;
+
+  if (art === "kategorie" && auswahl.value !== vorher) kategorieSelbstGewaehlt = true;
+  if (art === "ort" && !filmInArbeit && !kategorieSelbstGewaehlt) {
+    fuelleAuswahl("kategorie", ueblicheKategorie(Number(auswahl.value)));
+  }
+}
+
+// Vorschlag für neue Filme: die Kategorie, die fast alle Filme an diesem Speicherort haben.
+// Ergebnis: ihre Nummer oder null, wenn der Ort gemischt ist oder dort erst wenige Filme stehen.
+const VORSCHLAG_AB_FILMEN = 5;
+const VORSCHLAG_AB_ANTEIL = 0.9;   // 0.9 = 90 Prozent
+
+function ueblicheKategorie(ortId) {
+  const amOrt = filme.filter(film => film.ortId === ortId);
+  if (amOrt.length < VORSCHLAG_AB_FILMEN) return null;
+  const uebliche = eintraegeDerArt("kategorie").find(kategorie =>
+    amOrt.filter(film => film.kategorieId === kategorie.id).length >= amOrt.length * VORSCHLAG_AB_ANTEIL);
+  return uebliche?.id ?? null;
 }
 
 // Alle Einträge einer Art. Genres stehen nach dem Alphabet, der Rest in der Reihenfolge des Anlegens.
@@ -407,6 +427,7 @@ const LISTEN_TEXTE = {
   ort:       { titel: "Speicherorte", neu: "+ Neuer Speicherort", frage: "Name des neuen Speicherorts" },
   kategorie: { titel: "Kategorien",   neu: "+ Neue Kategorie",    frage: "Name der neuen Kategorie" },
   genre:     { titel: "Genres",       neu: "+ Neues Genre",       frage: "Name des neuen Genres" },
+  merkliste: { titel: "Merklisten",   neu: "+ Neue Merkliste",    frage: "Name der neuen Merkliste" },
 };
 
 function gleicherName(art, name) {
@@ -442,6 +463,10 @@ async function benenneUm(eintrag) {
 
 async function entferneListeneintrag(eintrag) {
   const anzahl = anzahlVerwendet(eintrag);
+  if (eintrag.art === "merkliste") {
+    await entferneMerkliste(eintrag, anzahl);
+    return;
+  }
   if (anzahl > 0) {
     await hinweis(`„${eintrag.name}“ wird noch von ${anzahl === 1 ? "einem Film" : anzahl + " Filmen"} verwendet und kann deshalb nicht gelöscht werden.`);
     return;
@@ -452,12 +477,24 @@ async function entferneListeneintrag(eintrag) {
   zeigeListen();
 }
 
-// Baut die Seite hinter dem Regler-Symbol auf: Sicherung, Filmdatenbank, Speicherorte, Kategorien, Genres
+// Eine Merkliste darf man auch löschen, wenn noch Filme darauf stehen. Die Filme bleiben erhalten.
+async function entferneMerkliste(eintrag, anzahl) {
+  const zusatz = anzahl === 0 ? "" : anzahl === 1 ? " Der Film darauf bleibt in der Sammlung."
+    : ` Die ${anzahl} Filme darauf bleiben in der Sammlung.`;
+  if (!await frage({ text: `Merkliste „${eintrag.name}“ wirklich löschen?${zusatz}`, ja: "Löschen" })) return;
+  await loescheMerkliste(eintrag);
+  zaehleAenderung();
+  zeigeListen();
+  aktualisiere();
+}
+
+// Baut die Seite hinter dem Regler-Symbol auf: Sicherung, Liste für Excel, Filmdatenbank,
+// Merklisten, Speicherorte, Kategorien, Genres
 function zeigeListen() {
   const inhalt = document.getElementById("listen-inhalt");
-  inhalt.replaceChildren(sicherungsAbschnitt(), datenbankAbschnitt());
+  inhalt.replaceChildren(sicherungsAbschnitt(), excelAbschnitt(), datenbankAbschnitt());
 
-  for (const art of ["ort", "kategorie", "genre"]) {
+  for (const art of ["merkliste", "ort", "kategorie", "genre"]) {
     const abschnitt = element("section", "listen-abschnitt");
     abschnitt.append(element("h3", "", LISTEN_TEXTE[art].titel));
     for (const eintrag of eintraegeDerArt(art)) {
